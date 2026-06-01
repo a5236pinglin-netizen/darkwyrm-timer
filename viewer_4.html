@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>龍王計時器 — 觀眾</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Noto+Sans+TC:wght@400;700;900&display=swap');
+
+  :root {
+    --bg: #0d0d0f;
+    --panel: #141418;
+    --border: #2a2a35;
+    --red: #ff3b3b;
+    --cyan: #00e5ff;
+    --yellow: #ffcc00;
+    --green: #00ff88;
+    --white: #f0f0f0;
+    --dim: #555566;
+    --font-mono: 'Share Tech Mono', monospace;
+    --font-ui: 'Noto Sans TC', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--white);
+    font-family: var(--font-ui);
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+
+  h1 {
+    font-size: 13px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 24px;
+    font-family: var(--font-mono);
+  }
+
+  h1 span { color: var(--red); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    max-width: 560px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    transition: opacity 0.3s;
+  }
+
+  .card.red::before    { background: var(--red); }
+  .card.cyan::before   { background: var(--cyan); }
+  .card.yellow::before { background: var(--yellow); }
+  .card.foot::before   { background: var(--green); }
+
+  .card-title {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--dim);
+    font-family: var(--font-mono);
+    margin-bottom: 10px;
+  }
+
+  .card.red    .card-title { color: var(--red); }
+  .card.cyan   .card-title { color: var(--cyan); }
+  .card.yellow .card-title { color: var(--yellow); }
+  .card.foot   .card-title { color: var(--green); }
+
+  .countdown {
+    font-family: var(--font-mono);
+    font-size: 42px;
+    font-weight: bold;
+    margin: 8px 0;
+    min-height: 52px;
+    transition: color 0.2s;
+  }
+
+  .direction {
+    font-size: 26px;
+    font-weight: 900;
+    color: var(--green);
+    margin-bottom: 4px;
+    min-height: 32px;
+    transition: color 0.2s;
+  }
+
+  .status-bar {
+    max-width: 560px;
+    margin-top: 16px;
+    padding: 10px 14px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--dim);
+  }
+
+  .status-bar span { color: var(--green); }
+
+  .ping {
+    display: inline-block;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    margin-right: 8px;
+    animation: pulse 1.5s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.3; }
+  }
+
+  .alert {
+    position: fixed;
+    top: 20px; right: 20px;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: bold;
+    opacity: 0;
+    transform: translateY(-10px);
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  .alert.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .alert.red    { background: var(--red);    color: #000; }
+  .alert.cyan   { background: var(--cyan);   color: #000; }
+  .alert.yellow { background: var(--yellow); color: #000; }
+  .alert.green  { background: var(--green);  color: #000; }
+</style>
+</head>
+<body>
+
+<h1>龍王計時器 <span>// 觀眾模式</span></h1>
+
+<div class="grid">
+
+  <div class="card red">
+    <div class="card-title">🔴 RED BITE</div>
+    <div class="countdown" id="cd-red" style="color:#555566">待機</div>
+  </div>
+
+  <div class="card foot">
+    <div class="card-title">🦶 FOOTSTEP</div>
+    <div class="direction" id="foot-dir">—</div>
+    <div class="countdown" id="cd-foot" style="color:#555566">待機</div>
+  </div>
+
+  <div class="card cyan">
+    <div class="card-title">✋ SKILL CANCEL</div>
+    <div class="countdown" id="cd-hand" style="color:#555566">待機</div>
+  </div>
+
+  <div class="card yellow">
+    <div class="card-title">🔒 BLACK LOCK</div>
+    <div class="countdown" id="cd-lock" style="color:#555566">待機</div>
+  </div>
+
+</div>
+
+<div class="status-bar">
+  <span class="ping"></span>
+  <span id="status-text">連線中...</span>
+</div>
+
+<div class="alert" id="alert-box"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyA04U2Aq7bPP2nQoXungtlaj1-34JqGekI",
+  authDomain: "darkwyrmtimer.firebaseapp.com",
+  projectId: "darkwyrmtimer",
+  storageBucket: "darkwyrmtimer.firebasestorage.app",
+  messagingSenderId: "934440524711",
+  appId: "1:934440524711:web:e4ca9b9d45a5aecc527482",
+  databaseURL: "https://darkwyrmtimer-default-rtdb.asia-southeast1.firebasedatabase.app"
+};
+
+const app = initializeApp(firebaseConfig);
+const db  = getDatabase(app);
+
+const FOOT_SEQ = ["左輕","左重","右輕","右重"];
+const state = {
+  red_bite: { active: false, triggerTime: 0, cd: 7.3 },
+  hand:     { active: false, triggerTime: 0, cd: 120 },
+  lock:     { active: false, triggerTime: 0, cd: 30  },
+  foot:     { active: false, syncTime: 0, dirIdx: 0 },
+};
+
+// ── 彈出提示 ──────────────────────────────────────
+let alertTimer = null;
+function showAlert(msg, color) {
+  const box = document.getElementById('alert-box');
+  box.textContent = msg;
+  box.className = `alert ${color} show`;
+  if (alertTimer) clearTimeout(alertTimer);
+  alertTimer = setTimeout(() => { box.classList.remove('show'); }, 2500);
+}
+
+// ── 監聽 Firebase ──────────────────────────────────
+
+let viewerInitialized = false;
+onValue(ref(db, 'timers'), snap => {
+  document.getElementById('status-text').textContent = '已連線 ✓';
+  const data = snap.val();
+  if (!data) return;
+
+  if (!viewerInitialized) {
+    // 第一次：把 DB 現有時間戳記錄下來當基準，不啟動任何計時器
+    viewerInitialized = true;
+    if (data.red_bite) state.red_bite.triggerTime = data.red_bite.triggerTime;
+    if (data.hand)     state.hand.triggerTime     = data.hand.triggerTime;
+    if (data.lock)     state.lock.triggerTime     = data.lock.triggerTime;
+    if (data.foot)     state.foot.syncTime        = data.foot.syncTime;
+    return;
+  }
+
+  // 之後：只有時間戳真的改變才代表 controller 剛觸發
+  if (data.red_bite && data.red_bite.triggerTime !== state.red_bite.triggerTime) {
+    state.red_bite = { active: true, triggerTime: data.red_bite.triggerTime, cd: data.red_bite.cd };
+    showAlert('🔴 紅咬觸發！', 'red');
+  }
+  if (data.hand && data.hand.triggerTime !== state.hand.triggerTime) {
+    state.hand = { active: true, triggerTime: data.hand.triggerTime, cd: data.hand.cd };
+    warned.hand = false; readied.hand = false; countState.hand = makeCountState();
+    showAlert('✋ 技消觸發！', 'cyan');
+  }
+  if (data.lock && data.lock.triggerTime !== state.lock.triggerTime) {
+    state.lock = { active: true, triggerTime: data.lock.triggerTime, cd: data.lock.cd };
+    warned.lock = false; readied.lock = false; countState.lock = makeCountState();
+    showAlert('🔒 黑鎖觸發！', 'yellow');
+  }
+  if (data.foot && data.foot.syncTime !== state.foot.syncTime) {
+    state.foot = { active: true, syncTime: data.foot.syncTime, dirIdx: data.foot.dirIdx };
+    showAlert(`🦶 ${FOOT_SEQ[data.foot.dirIdx]}`, 'green');
+  }
+});
+
+// ── 音效系統 ──────────────────────────────────────
+let audioCtx = null;
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+// 電子逼聲（短促高頻 beep）
+function playBeep(freq = 880, duration = 0.12, vol = 0.5) {
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    gain.gain.setValueAtTime(vol, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + duration);
+  } catch(e) {}
+}
+
+// 語音合成（中文）— 用 queue 排隊，不互相取消
+const speakQueue = [];
+let speaking = false;
+function speak(text, rate = 1.1) {
+  speakQueue.push({ text, rate });
+  if (!speaking) drainSpeakQueue();
+}
+function drainSpeakQueue() {
+  if (!speakQueue.length) { speaking = false; return; }
+  speaking = true;
+  const { text, rate } = speakQueue.shift();
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-TW';
+    u.rate = rate;
+    u.volume = 1;
+    u.onend = () => drainSpeakQueue();
+    u.onerror = () => drainSpeakQueue();
+    speechSynthesis.speak(u);
+  } catch(e) { drainSpeakQueue(); }
+}
+
+// 解鎖 AudioContext（需使用者互動才能播放）
+let audioUnlocked = false;
+document.addEventListener('click', () => {
+  if (!audioUnlocked) {
+    getAudioCtx();
+    audioUnlocked = true;
+  }
+}, { once: false });
+
+// ── 音效狀態：用 triggerTime 當 key，跟 controller 循環同步 ──
+// 每個 key 記錄「哪一輪的哪個聲已播」，key = triggerTime
+const played = {
+  hand: { triggerTime: 0, s5: false, s3: false, s2: false, s1: false, s0: false, ready: false },
+  lock: { triggerTime: 0, s5: false, s3: false, s2: false, s1: false, s0: false, ready: false },
+};
+
+function getPlayed(key, triggerTime) {
+  if (played[key].triggerTime !== triggerTime) {
+    // 新一輪（controller 重新觸發）→ 全部重置
+    played[key] = { triggerTime, s5: false, s3: false, s2: false, s1: false, s0: false, ready: false };
+  }
+  return played[key];
+}
+
+// foot beep：用 cycleNum 當 key
+const footBeep = { cycleNum: -1, b3: false, b2: false, b1: false, b0: false };
+
+function resetFootBeep(cycleNum) {
+  footBeep.cycleNum = cycleNum;
+  footBeep.b3 = false; footBeep.b2 = false;
+  footBeep.b1 = false; footBeep.b0 = false;
+}
+
+// ── 本地 UI 更新 ───────────────────────────────────
+function tickTimers() {
+  const now = Date.now();
+
+  // 紅咬
+  const rb = state.red_bite;
+  if (rb.active) {
+    const el   = document.getElementById('cd-red');
+    const left = rb.cd - ((now - rb.triggerTime) / 1000 % rb.cd);
+    el.textContent = left.toFixed(1) + 's';
+    el.style.color = left <= 2 ? '#ffaaaa' : '#ff3b3b';
+  }
+
+  // 技消：跟隨 controller 循環（triggerTime 為基準，到 0 重新開始）
+  const hd = state.hand;
+  if (hd.active) {
+    const elapsed = (now - hd.triggerTime) / 1000;
+    const cycleLeft = hd.cd - (elapsed % hd.cd);
+    const el = document.getElementById('cd-hand');
+    // 用目前循環的起始時間當 key
+    const cycleStart = hd.triggerTime + Math.floor(elapsed / hd.cd) * hd.cd * 1000;
+    const p = getPlayed('hand', cycleStart);
+
+    if (cycleLeft <= 5 && !p.s5) { p.s5 = true; showAlert('✋ 技消準備！', 'cyan'); speak('技消準備'); }
+    if (cycleLeft <= 3.5 && cycleLeft > 2.5 && !p.s3) { p.s3 = true; playBeep(880, 0.12); }
+    if (cycleLeft <= 2.5 && cycleLeft > 1.5 && !p.s2) { p.s2 = true; playBeep(880, 0.12); }
+    if (cycleLeft <= 1.5 && cycleLeft > 0.5 && !p.s1) { p.s1 = true; playBeep(880, 0.12); }
+    if (cycleLeft <= 0.3 && !p.s0) { p.s0 = true; speak('注意技消'); }
+    if (cycleLeft <= 0.1 && !p.ready) { p.ready = true; showAlert('✋ 技消 READY！', 'cyan'); }
+
+    el.textContent = cycleLeft.toFixed(0) + 's';
+    el.style.color = cycleLeft <= 5 ? '#ff4444' : cycleLeft <= 10 ? '#ffffff' : '#00e5ff';
+  }
+
+  // 黑鎖：跟隨 controller 循環（獨立狀態，不影響技消）
+  const lk = state.lock;
+  if (lk.active) {
+    const elapsed = (now - lk.triggerTime) / 1000;
+    const cycleLeft = lk.cd - (elapsed % lk.cd);
+    const el = document.getElementById('cd-lock');
+    const cycleStart = lk.triggerTime + Math.floor(elapsed / lk.cd) * lk.cd * 1000;
+    const p = getPlayed('lock', cycleStart);
+
+    if (cycleLeft <= 5 && !p.s5) { p.s5 = true; showAlert('🔒 黑鎖準備！', 'yellow'); speak('黑鎖準備'); }
+    if (cycleLeft <= 3.5 && cycleLeft > 2.5 && !p.s3) { p.s3 = true; playBeep(660, 0.12); }
+    if (cycleLeft <= 2.5 && cycleLeft > 1.5 && !p.s2) { p.s2 = true; playBeep(660, 0.12); }
+    if (cycleLeft <= 1.5 && cycleLeft > 0.5 && !p.s1) { p.s1 = true; playBeep(660, 0.12); }
+    if (cycleLeft <= 0.3 && !p.s0) { p.s0 = true; speak('注意黑鎖'); }
+    if (cycleLeft <= 0.1 && !p.ready) { p.ready = true; showAlert('🔒 黑鎖 READY！', 'yellow'); }
+
+    el.textContent = cycleLeft.toFixed(0) + 's';
+    el.style.color = cycleLeft <= 5 ? '#ff4444' : cycleLeft <= 10 ? '#ffffff' : '#ffcc00';
+  }
+
+  // 腳踩
+  const ft = state.foot;
+  if (ft.active) {
+    const elapsed   = (now - ft.syncTime) / 1000;
+    const cyclePos  = elapsed % 10;
+    const left      = 10 - cyclePos;
+    const cycleNum  = Math.floor(elapsed / 10);
+    const idx       = (ft.dirIdx + cycleNum) % 4;
+
+    if (cycleNum !== footBeep.cycleNum) resetFootBeep(cycleNum);
+
+    if (left <= 3.5 && left > 2.5 && !footBeep.b3) { footBeep.b3 = true; playBeep(1000, 0.1, 0.4); }
+    if (left <= 2.5 && left > 1.5 && !footBeep.b2) { footBeep.b2 = true; playBeep(1000, 0.1, 0.4); }
+    if (left <= 1.5 && left > 0.5 && !footBeep.b1) { footBeep.b1 = true; playBeep(1000, 0.1, 0.4); }
+    if (left <= 0.4 && !footBeep.b0) {
+      footBeep.b0 = true;
+      playBeep(1200, 0.12, 0.6);
+      setTimeout(() => playBeep(1200, 0.12, 0.6), 180);
+    }
+
+    document.getElementById('foot-dir').textContent = FOOT_SEQ[idx];
+    const el = document.getElementById('cd-foot');
+    el.textContent = left.toFixed(1) + 's';
+    el.style.color = left <= 3 ? '#ff4444' : left <= 6 ? '#ffaa00' : '#aaaaaa';
+  }
+}
+
+setInterval(tickTimers, 100);
+</script>
+</body>
+</html>
